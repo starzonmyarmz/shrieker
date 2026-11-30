@@ -345,6 +345,49 @@
 
   .control:hover .readout, .control:focus-within .readout, .control.dragging .readout { opacity: 1; }
 
+  .toggle {
+    display: grid;
+    justify-items: center;
+    gap: 7px;
+
+    & .positions {
+      display: grid;
+      justify-items: center;
+      gap: 4px;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      line-height: 1;
+    }
+  }
+
+  .lever {
+    position: relative;
+    inline-size: 24px;
+    aspect-ratio: 1;
+    margin-block: 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #fff, var(--chrome) 35%, var(--chrome-lo) 80%, #4b5157);
+    box-shadow: 0 0 0 3px #3a3d40, 0 3px 4px 3px #0005;
+    cursor: pointer;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset-inline-start: calc(50% - 4px);
+      inset-block-end: 50%;
+      inline-size: 8px;
+      block-size: 26px;
+      border-radius: 4px 4px 2px 2px;
+      background: linear-gradient(90deg, var(--chrome-lo), #fff 40%, var(--chrome) 60%, var(--chrome-lo));
+      box-shadow: 0 0 0 1px #3a3d40;
+      transform-origin: 50% 100%;
+      rotate: 180deg;
+      transition: rotate 90ms;
+    }
+
+    &[aria-checked="true"]::after { rotate: 0deg; }
+  }
+
   .stomp {
     grid-column: 6;
     grid-row: 1 / span 2;
@@ -384,7 +427,7 @@
 
   .serial {
     grid-column: 5;
-    grid-row: 2;
+    grid-row: 1;
     display: grid;
     justify-items: center;
     padding: 4px 8px;
@@ -404,7 +447,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .lamp, .post { transition: none; }
+    .lamp, .post, .lever::after { transition: none; }
   }
 </style>
 </head>
@@ -447,6 +490,8 @@
     <div data-slot="mess"></div>
     <div data-slot="choke"></div>
     <div data-slot="level"></div>
+    <div data-slot="hang_time"></div>
+    <div data-slot="hang"></div>
     <div class="serial"><small>SER. NO.</small><span id="version"></span></div>
     <div class="stomp"><span class="lamp" id="lamp"></span><div data-slot="stomp"></div></div>
   </section>
@@ -614,11 +659,39 @@
     return button;
   }
 
+  function buildToggle(p) {
+    const id = p.id;
+    const el = document.createElement("div");
+    el.className = "toggle";
+    const positions = document.createElement("div");
+    positions.className = "positions";
+    positions.setAttribute("aria-hidden", "true");
+    const lever = document.createElement("button");
+    lever.className = "lever";
+    lever.setAttribute("role", "switch");
+    lever.setAttribute("aria-label", p.name);
+    const on = document.createElement("span");
+    on.textContent = "ON";
+    const off = document.createElement("span");
+    off.textContent = "OFF";
+    positions.append(on, lever, off);
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = p.name;
+    name.setAttribute("aria-hidden", "true");
+    el.append(positions, name);
+    views.set(id, (p) => lever.setAttribute("aria-checked", String(p.value >= 0.5)));
+    lever.addEventListener("click", () => gesture(id, () => setParam(id, p.value >= 0.5 ? 0 : 1)));
+    return el;
+  }
+
+  const builders = { stomp: buildFootswitch, hang: buildToggle };
+
   function build() {
     for (const slot of document.querySelectorAll("[data-slot]")) {
       const p = params.get(slot.dataset.slot);
       if (!p) continue;
-      slot.replaceChildren(p.id === "stomp" ? buildFootswitch(p) : buildKnob(p));
+      slot.replaceChildren((builders[p.id] ?? buildKnob)(p));
     }
     for (const p of params.values()) views.get(p.id)?.(p);
   }

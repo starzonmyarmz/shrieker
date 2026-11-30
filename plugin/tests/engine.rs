@@ -12,6 +12,8 @@ const SIMPLE: Settings = Settings {
     chirp: 0.0,
     mess: 0.0,
     choke: 0.0,
+    hang: false,
+    hang_time: 4.0,
     level: 0.6,
     stomp: true,
 };
@@ -59,6 +61,16 @@ fn goertzel(x: &[f64], hz: f64) -> f64 {
 fn default_feedback_matches_golden() {
     let input = support::tone(110.0, 1.5, SR);
     support::check_golden("default-feedback", &render(&input, Settings::default()), SR as u32);
+}
+
+#[test]
+fn hang_matches_golden() {
+    let mut input = support::tone(110.0, 0.4, SR);
+    input.resize(input.len() + (0.6 * SR) as usize, 0.0);
+    input.extend(support::tone(146.8, 0.4, SR));
+    input.resize(input.len() + (2.6 * SR) as usize, 0.0);
+    let settings = Settings { hang: true, hang_time: 2.0, ..Settings::default() };
+    support::check_golden("hang", &render(&input, settings), SR as u32);
 }
 
 #[test]
@@ -113,6 +125,43 @@ fn muting_the_strings_stops_the_feedback() {
     let out = render(&input, Settings::default());
     let tail: Vec<f64> = out[out.len() - (0.2 * SR) as usize..].iter().map(|&x| x as f64).collect();
     assert!(rms(&tail) < 1e-4, "still ringing: {}", rms(&tail));
+}
+
+/// A note held for `note` seconds, then `gap` seconds of silence.
+fn note_then_gap(note: f64, gap: f64) -> Vec<f32> {
+    let mut input = support::tone(110.0, note, SR);
+    input.resize(input.len() + (gap * SR as f64) as usize, 0.0);
+    input
+}
+
+fn rms_between(x: &[f32], from: f32, to: f32) -> f64 {
+    let x: Vec<f64> = x[(from * SR) as usize..(to * SR) as usize].iter().map(|&v| v as f64).collect();
+    rms(&x)
+}
+
+#[test]
+fn hang_keeps_the_feedback_going_after_you_stop() {
+    let input = note_then_gap(1.0, 1.5);
+    let out = render(&input, Settings { hang: true, ..Settings::default() });
+    let gap = rms_between(&out, 1.5, 2.5);
+    assert!(gap > 0.02, "feedback died in the gap: {gap}");
+}
+
+#[test]
+fn hang_fades_out_over_hang_time() {
+    let input = note_then_gap(1.0, 2.0);
+    let out = render(&input, Settings { hang: true, hang_time: 0.8, ..Settings::default() });
+    let tail = rms_between(&out, 2.8, 3.0);
+    assert!(tail < 1e-4, "still ringing: {tail}");
+}
+
+#[test]
+fn hang_blooms_into_the_gap_after_a_short_note() {
+    let input = note_then_gap(0.15, 2.0);
+    let out = render(&input, Settings { hang: true, bloom: 0.6, ..SIMPLE });
+    let during = rms(&wet(&input[..(0.15 * SR) as usize], &out[..(0.15 * SR) as usize]));
+    let gap = rms_between(&out, 0.8, 1.2);
+    assert!(gap > 4.0 * during, "during the note {during}, in the gap {gap}");
 }
 
 #[test]

@@ -19,6 +19,11 @@ pub struct Settings {
     /// 0 to 1: how much picking a note cuts the feedback before it blooms
     /// again.
     pub choke: f64,
+    /// Keeps the feedback going after you stop playing, blooming into the
+    /// gap, until you pick again or `hang_time` runs out.
+    pub hang: bool,
+    /// Seconds the feedback hangs on for once you stop playing.
+    pub hang_time: f64,
     /// 0 to 1: how loud the feedback is next to the dry guitar.
     pub level: f64,
     /// The footswitch. Off fades the feedback out and passes the input.
@@ -27,7 +32,18 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { bloom: 0.6, harmonic: 2, squabble: 0.25, chirp: 0.25, mess: 0.2, choke: 0.6, level: 0.6, stomp: true }
+        Self {
+            bloom: 0.6,
+            harmonic: 2,
+            squabble: 0.25,
+            chirp: 0.25,
+            mess: 0.2,
+            choke: 0.6,
+            hang: false,
+            hang_time: 4.0,
+            level: 0.6,
+            stomp: true,
+        }
     }
 }
 
@@ -299,6 +315,8 @@ pub struct Engine {
     env_slow: f64,
     refractory: usize,
     swell: f64,
+    /// How much of Hang Time is left, from 1 while you play down to 0.
+    hang_left: f64,
     amp: f64,
     loop_gain: f64,
     chirp_semis: f64,
@@ -379,6 +397,7 @@ impl Engine {
             env_slow: 0.0,
             refractory: 0,
             swell: 0.0,
+            hang_left: 0.0,
             amp: 0.0,
             loop_gain: 0.0,
             chirp_semis: 0.0,
@@ -423,6 +442,7 @@ impl Engine {
         self.env_slow = 0.0;
         self.refractory = 0;
         self.swell = 0.0;
+        self.hang_left = 0.0;
         self.amp = 0.0;
         self.loop_gain = 0.0;
         self.chirp_semis = 0.0;
@@ -476,6 +496,7 @@ impl Engine {
         let note_glide = coef(sr, 0.006 + s.chirp * 0.08);
         let weight_glide = coef(sr, lerp(0.08, 0.006, s.squabble));
         let bloom_step = 1.0 / (s.bloom.max(0.01) * sr);
+        let hang_step = 1.0 / (s.hang_time.max(0.05) * sr);
         let q = lerp(30.0, 4.0, s.mess);
         let k = 1.0 / q;
         let bias = s.mess * 0.6;
@@ -517,16 +538,26 @@ impl Engine {
             let gate = if self.swell > 0.9 { LOCKED_GATE } else { GATE };
             let open = self.env_slow > gate && self.env_fast > 0.1 * self.env_slow;
 
+            if !s.hang {
+                self.hang_left = 0.0;
+            } else if open {
+                self.hang_left = 1.0;
+            } else {
+                self.hang_left = (self.hang_left - hang_step).max(0.0);
+            }
+            let hanging = !open && self.hang_left > 0.0;
+            let live = open || hanging;
+
             if picked {
                 self.swell *= 1.0 - s.choke;
             }
-            if open {
+            if live {
                 self.swell = (self.swell + bloom_step).min(1.0);
             } else {
                 self.swell = flush(self.swell - self.swell * self.c.release);
             }
 
-            let spontaneous = open && self.rng.next() < s.chirp * 2.5 / sr;
+            let spontaneous = live && self.rng.next() < s.chirp * 2.5 / sr;
             let on_pick = picked && self.rng.next() < s.chirp * 1.2;
             if spontaneous || on_pick {
                 let size = s.chirp * (5.0 + 19.0 * self.rng.next());
@@ -537,9 +568,10 @@ impl Engine {
             self.chirp_semis = flush(self.chirp_semis - self.chirp_semis * self.chirp_decay);
             self.chirp_env = flush(self.chirp_env - self.chirp_env * self.c.chirp_env);
 
-            let amp_target = (self.swell * self.swell).max(self.chirp_env * s.chirp * 0.8);
+            let fade = if hanging { self.hang_left * self.hang_left } else { 1.0 };
+            let amp_target = (self.swell * self.swell * fade).max(self.chirp_env * s.chirp * 0.8 * fade);
             self.amp = flush(self.amp + (amp_target - self.amp) * self.c.amp);
-            let gain_target = if open { open_gain } else { 0.3 };
+            let gain_target = if live { open_gain } else { 0.3 };
             self.loop_gain += (gain_target - self.loop_gain) * self.c.loop_gain;
 
             if self.sputter_left > 0 {
@@ -562,7 +594,7 @@ impl Engine {
                 self.dominant = 0;
             }
 
-            let excite = if open { x + s.mess * 0.05 * self.rng.bipolar() + 1e-6 * self.rng.bipolar() } else { x };
+            let excite = if live { x + s.mess * 0.05 * self.rng.bipolar() + 1e-6 * self.rng.bipolar() } else { x };
             let mut mix = 0.0;
             let mut weights = 0.0;
             for (i, v) in self.voices.iter_mut().enumerate() {

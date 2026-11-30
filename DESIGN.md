@@ -25,11 +25,11 @@ Every plugin gets its own look, but they share an approach.
 
 Set by the `design-kickoff` skill.
 
-- **Object:** High Voltage: a wide pedal seen from above, built like 50s lab gear. Hazard-striped edge, a black oval badge, two brass electrodes on bakelite mounts over a dark insulator window, a small enamel DANGER / HIGH VOLTAGE plate, cream push keys for presets, black bakelite knobs, a red jewel lamp and a chrome footswitch.
+- **Object:** High Voltage: a wide pedal seen from above, built like 50s lab gear. Hazard-striped edge, a black oval badge, two brass electrodes on bakelite mounts over a dark insulator window, a small enamel DANGER / HIGH VOLTAGE plate, cream push keys for presets, black bakelite knobs, a chrome bat-handle toggle, a red jewel lamp and a chrome footswitch.
 - **Palette:** Safety yellow enamel, black stripes and ink, red-and-cream enamel, black bakelite, brass, an ice-blue spark with a white core, a red jewel.
 - **Wordmark font:** None. The wordmark is hand-drawn SVG lettering in the spirit of 50s trademark cuts: slanted, knife-cut capitals with a stepped red lightning stroke underneath, cream on the black oval. Labels and plates use League Gothic, embedded as a base64 subset (`ui/fonts`).
-- **Controls:** Bloom, Pitch, Squabble, Chirp, Mess, Choke and Level as knobs, plus the Stomp footswitch. There's no Drive or Tone: Mess drives the feedback harder and darkens it, and the tone follows the pitch it screams on. Numbers show in a readout above a knob while it's hovered, focused or turned.
-- **Version placement:** A foil serial sticker, `SER. NO. v…`, slanted in the empty cell under Mess.
+- **Controls:** eight knobs in a 4 × 2 grid: Bloom, Pitch, Squabble, Chirp, then Mess, Choke, Level and Hang Time. The Hang toggle sits beside Hang Time, and the Stomp footswitch is on the right. There's no Drive or Tone: Mess drives the feedback harder and darkens it, and the tone follows the pitch it screams on. Numbers show in a readout above a knob while it's hovered, focused or turned.
+- **Version placement:** A foil serial sticker, `SER. NO. v…`, slanted above the Hang toggle.
 - **The spark:** Its strength is the feedback's real output level, sent from the audio thread through `with_feed`. This is real metering, not faked. Mess makes it jagged and forked, Squabble adds a second and third arc, and Chirp speeds up how often it redraws (no redraws under Reduce Motion). With Stomp off, the feedback fades, so the spark dies, the electrodes dull and the lamp goes dark.
 
 ## Tokens
@@ -46,7 +46,7 @@ Every color, size and space comes from a token. If nothing fits, add a token her
 | `--brass`, `--brass-hi` | `#b8893a`, `#f0d28a` | Electrodes |
 | `--arc` | `#bfe6ff` | The spark and its glow |
 | `--lamp` | `#ff3b1f` | The jewel lamp |
-| `--chrome`, `--chrome-lo` | `#c9ced4`, `#7d848c` | Footswitch and lamp bezel |
+| `--chrome`, `--chrome-lo` | `#c9ced4`, `#7d848c` | Footswitch, toggle and lamp bezel |
 | `--stripe` | `14px` | Hazard stripe width and edge depth |
 | `--gap` | `14px` | Space between the top row, presets and knobs |
 | `--knob` | `52px` | Knob diameter |
@@ -57,6 +57,7 @@ Every color, size and space comes from a token. If nothing fits, add a token her
 
 - **Knob:** a printed tick ring (one tick per step on stepped knobs), a knurled bakelite cap with a cream pointer that turns, and a shine and drop shadow that stay put.
 - **Preset key:** a cream push key in a black tray. The current preset's key stays sunk with red lettering, and pops up as soon as a knob moves off it.
+- **Toggle:** a chrome bat-handle lever on a round nut, ON printed above and OFF below, with its name underneath. The lever points to the position it's in.
 - **Footswitch and lamp:** chrome button that sinks when pressed; the jewel glows while the effect is on.
 
 ## Patterns

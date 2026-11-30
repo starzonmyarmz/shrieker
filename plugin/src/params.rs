@@ -48,6 +48,10 @@ pub struct ShriekerParams {
     pub mess: FloatParam,
     #[id = "choke"]
     pub choke: FloatParam,
+    #[id = "hang"]
+    pub hang: BoolParam,
+    #[id = "hang_time"]
+    pub hang_time: FloatParam,
     #[id = "level"]
     pub level: FloatParam,
     #[id = "stomp"]
@@ -83,6 +87,14 @@ impl ShriekerParams {
             chirp: percent("Chirp", s.chirp),
             mess: percent("Mess", s.mess),
             choke: percent("Choke", s.choke),
+            hang: BoolParam::new("Hang", s.hang),
+            hang_time: FloatParam::new(
+                "Hang Time",
+                s.hang_time as f32,
+                FloatRange::Skewed { min: 0.5, max: 20.0, factor: FloatRange::skew_factor(-1.5) },
+            )
+            .with_unit(" s")
+            .with_value_to_string(formatters::v2s_f32_rounded(1)),
             level: percent("Level", s.level),
             stomp: BoolParam::new("Stomp", s.stomp),
         }
@@ -96,6 +108,8 @@ impl ShriekerParams {
             chirp: self.chirp.value() as f64,
             mess: self.mess.value() as f64,
             choke: self.choke.value() as f64,
+            hang: self.hang.value(),
+            hang_time: self.hang_time.value() as f64,
             level: self.level.value() as f64,
             stomp: self.stomp.value(),
         }

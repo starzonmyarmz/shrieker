@@ -4,6 +4,10 @@ What changed for people using Shrieker, newest first. Code-only work stays in th
 
 ## [Unreleased]
 
+### Added
+
+- A Hang switch that puts the feedback in the gaps, like it is on a real amp: stop playing and it blooms in and keeps going on the last note, then fades away over the Hang Time knob's 0.5 to 20 seconds. Pick again and it chokes back. Wall of Amps and Whistle now hang.
+
 ### Changed
 
 - Drive and Tone are gone. Mess now drives the feedback harder and darkens it as you turn it up, and the tone follows the pitch the feedback screams on, so high harmonics stay bright. Projects saved with older versions lose their Drive and Tone settings.
