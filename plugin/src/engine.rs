@@ -13,12 +13,9 @@ pub struct Settings {
     pub squabble: f64,
     /// 0 to 1: how often pitch blips swoop into the note, and how far.
     pub chirp: f64,
-    /// 0 to 1: noise, drift, harder clipping and dropouts in the loop.
+    /// 0 to 1: noise, drift, harder clipping and dropouts in the loop, more
+    /// distortion on the way out and a darker tone.
     pub mess: f64,
-    /// 0 to 1: how hard the feedback is distorted on the way out.
-    pub drive: f64,
-    /// Low-pass corner on the feedback, in Hz.
-    pub tone: f64,
     /// 0 to 1: how much picking a note cuts the feedback before it blooms
     /// again.
     pub choke: f64,
@@ -30,18 +27,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self {
-            bloom: 0.6,
-            harmonic: 2,
-            squabble: 0.25,
-            chirp: 0.25,
-            mess: 0.2,
-            drive: 0.4,
-            tone: 5000.0,
-            choke: 0.6,
-            level: 0.6,
-            stomp: true,
-        }
+        Self { bloom: 0.6, harmonic: 2, squabble: 0.25, chirp: 0.25, mess: 0.2, choke: 0.6, level: 0.6, stomp: true }
     }
 }
 
@@ -364,6 +350,11 @@ impl Coefs {
     }
 }
 
+/// How hard the feedback is distorted on the way out, from 0 to 1.
+fn drive(mess: f64) -> f64 {
+    0.25 + 0.65 * mess
+}
+
 const PICK_FLOOR: f64 = 0.003;
 const GATE: f64 = 0.001;
 const LOCKED_GATE: f64 = 0.0001;
@@ -377,8 +368,8 @@ impl Engine {
             sr,
             glide: coef(sr, 0.02),
             settings,
-            drive: settings.drive,
-            tone: settings.tone,
+            drive: 0.0,
+            tone: 0.0,
             level: settings.level,
             wet: 1.0,
             tracker: PitchTracker::new(sr),
@@ -423,8 +414,6 @@ impl Engine {
     /// silences the loops.
     pub fn reset(&mut self) {
         let s = self.settings;
-        self.drive = s.drive;
-        self.tone = s.tone;
         self.level = s.level;
         self.wet = if s.stomp { 1.0 } else { 0.0 };
         self.tracker.reset();
@@ -447,6 +436,8 @@ impl Engine {
             *v = Voice { log_hz: (self.pitch * h).ln(), ..Voice::default() };
         }
         self.voices[0].weight = 1.0;
+        self.drive = drive(s.mess);
+        self.tone = self.tone_target();
         self.tone_svf = Svf::default();
         self.dc_x = 0.0;
         self.dc_y = 0.0;
@@ -463,6 +454,17 @@ impl Engine {
     fn harmonics(&self) -> [f64; VOICES] {
         let h = self.settings.harmonic.clamp(1, 6) as f64;
         [h, h + 1.0, if h == 1.0 { 3.0 } else { 2.0 * h }]
+    }
+
+    /// The feedback's low-pass corner: a few harmonics above the pitch it
+    /// screams on, so high harmonics stay bright, and darker with Mess.
+    fn tone_target(&self) -> f64 {
+        let max_hz = MAX_VOICE_HZ.min(self.sr * 0.45);
+        let mut hz = self.pitch * self.harmonics()[0];
+        while hz > max_hz {
+            hz *= 0.5;
+        }
+        ((4000.0 + 4.0 * hz) * lerp(1.0, 0.6, self.settings.mess)).clamp(1500.0, 12_000.0)
     }
 
     pub fn process(&mut self, left: &mut [f32], right: &mut [f32]) {
@@ -483,8 +485,8 @@ impl Engine {
         self.peak = 0.0;
 
         for (l, r) in left.iter_mut().zip(right.iter_mut()) {
-            self.drive += (s.drive - self.drive) * self.glide;
-            self.tone += (s.tone - self.tone) * self.glide;
+            self.drive += (drive(s.mess) - self.drive) * self.glide;
+            self.tone += (self.tone_target() - self.tone) * self.glide;
             self.level += (s.level - self.level) * self.glide;
             self.wet += (wet_target - self.wet) * self.glide;
             if !s.stomp && self.wet < 1e-6 {

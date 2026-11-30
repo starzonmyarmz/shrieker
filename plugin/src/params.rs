@@ -46,10 +46,6 @@ pub struct ShriekerParams {
     pub chirp: FloatParam,
     #[id = "mess"]
     pub mess: FloatParam,
-    #[id = "drive"]
-    pub drive: FloatParam,
-    #[id = "tone"]
-    pub tone: FloatParam,
     #[id = "choke"]
     pub choke: FloatParam,
     #[id = "level"]
@@ -86,14 +82,6 @@ impl ShriekerParams {
             squabble: percent("Squabble", s.squabble),
             chirp: percent("Chirp", s.chirp),
             mess: percent("Mess", s.mess),
-            drive: percent("Drive", s.drive),
-            tone: FloatParam::new(
-                "Tone",
-                s.tone as f32,
-                FloatRange::Skewed { min: 500.0, max: 12_000.0, factor: FloatRange::skew_factor(-1.5) },
-            )
-            .with_value_to_string(formatters::v2s_f32_hz_then_khz(1))
-            .with_string_to_value(formatters::s2v_f32_hz_then_khz()),
             choke: percent("Choke", s.choke),
             level: percent("Level", s.level),
             stomp: BoolParam::new("Stomp", s.stomp),
@@ -107,8 +95,6 @@ impl ShriekerParams {
             squabble: self.squabble.value() as f64,
             chirp: self.chirp.value() as f64,
             mess: self.mess.value() as f64,
-            drive: self.drive.value() as f64,
-            tone: self.tone.value() as f64,
             choke: self.choke.value() as f64,
             level: self.level.value() as f64,
             stomp: self.stomp.value(),

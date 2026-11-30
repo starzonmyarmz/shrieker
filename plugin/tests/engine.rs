@@ -11,8 +11,6 @@ const SIMPLE: Settings = Settings {
     squabble: 0.0,
     chirp: 0.0,
     mess: 0.0,
-    drive: 0.4,
-    tone: 5000.0,
     choke: 0.0,
     level: 0.6,
     stomp: true,
@@ -86,6 +84,17 @@ fn held_note_blooms_on_the_chosen_harmonic() {
     let octave = goertzel(tail, 220.0);
     assert!(octave > 10.0 * goertzel(tail, 110.0), "root is louder than the octave");
     assert!(octave > 10.0 * goertzel(tail, 330.0), "the 3rd harmonic is louder than the octave");
+}
+
+#[test]
+fn mess_distorts_the_feedback_harder() {
+    let input = support::tone(110.0, 2.0, SR);
+    let grit = |mess: f64| {
+        let tail = &wet(&input, &render(&input, Settings { mess, ..SIMPLE }))[input.len() * 3 / 4..];
+        goertzel(tail, 660.0) / goertzel(tail, 220.0)
+    };
+    let (clean, messy) = (grit(0.0), grit(0.6));
+    assert!(messy > 1.3 * clean, "clean {clean}, messy {messy}");
 }
 
 #[test]

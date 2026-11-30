@@ -4,6 +4,10 @@ What changed for people using Shrieker, newest first. Code-only work stays in th
 
 ## [Unreleased]
 
+### Changed
+
+- Drive and Tone are gone. Mess now drives the feedback harder and darkens it as you turn it up, and the tone follows the pitch the feedback screams on, so high harmonics stay bright. Projects saved with older versions lose their Drive and Tone settings.
+
 ### Fixed
 
 - The pedal casts a drop shadow in a slightly larger window, like the other plugins.

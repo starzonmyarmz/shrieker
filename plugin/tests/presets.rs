@@ -12,8 +12,6 @@ fn presets_fit_the_controls() {
             ("squabble", s.squabble, preset.squabble),
             ("chirp", s.chirp, preset.chirp),
             ("mess", s.mess, preset.mess),
-            ("drive", s.drive, preset.drive),
-            ("tone", s.tone, preset.tone),
             ("choke", s.choke, preset.choke),
             ("level", s.level, preset.level),
         ] {
@@ -27,6 +25,6 @@ fn presets_leave_stomp_alone() {
     for preset in json().as_array().unwrap() {
         let values = preset["values"].as_object().unwrap();
         assert!(!values.contains_key("stomp"));
-        assert_eq!(values.len(), 9);
+        assert_eq!(values.len(), 7);
     }
 }
