@@ -10,6 +10,7 @@ What changed for people using Shrieker, newest first. Code-only work stays in th
 
 ### Changed
 
+- The presets live in one glowing window with ◀ ▶ buttons to step through them, instead of a row of keys. It reads Custom once you move a control off a preset.
 - Drive and Tone are gone. Mess now drives the feedback harder and darkens it as you turn it up, and the tone follows the pitch the feedback screams on, so high harmonics stay bright. Projects saved with older versions lose their Drive and Tone settings.
 
 ### Fixed

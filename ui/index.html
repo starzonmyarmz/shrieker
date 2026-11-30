@@ -25,6 +25,7 @@
     --lamp: #ff3b1f;
     --chrome: #c9ced4;
     --chrome-lo: #7d848c;
+    --nixie: #ff9a3c;
     --stripe: 14px;
     --gap: 14px;
     --knob: 52px;
@@ -210,33 +211,51 @@
   .presets {
     justify-self: center;
     display: flex;
-    gap: 5px;
-    padding: 5px;
-    border-radius: 7px;
-    background: var(--ink);
-    box-shadow: inset 0 2px 4px #000, 0 1px 0 #fff5;
+    align-items: center;
+    gap: 10px;
+  }
 
-    & button {
-      padding: 3px 7px 4px;
-      border-radius: 3px 3px 6px 6px;
-      background: linear-gradient(#fbf6e8, var(--cream-lo));
-      box-shadow: 0 3px 0 #9c8f6c, 0 4px 4px #0006;
-      font-size: 13px;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: translate 60ms, box-shadow 60ms;
+  .nixie {
+    display: grid;
+    place-items: center;
+    inline-size: 190px;
+    block-size: 32px;
+    border-radius: 5px;
+    background:
+      linear-gradient(#fff1, transparent 45%),
+      radial-gradient(70% 90% at 50% 50%, #2a1a12, #0c0807);
+    box-shadow:
+      0 0 0 3px var(--chrome-lo),
+      0 0 0 4px var(--ink),
+      inset 0 2px 6px #000,
+      0 3px 5px 3px #0005;
+    color: var(--nixie);
+    font-size: 19px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-shadow: 0 0 4px var(--nixie), 0 0 12px #ff6a1c99;
+    white-space: nowrap;
 
-      &:active, &[aria-pressed="true"] {
-        translate: 0 2px;
-        box-shadow: 0 1px 0 #9c8f6c, 0 1px 2px #0006;
-      }
+    &[data-custom="true"] {
+      color: #ff9a3c66;
+      text-shadow: none;
+    }
+  }
 
-      &[aria-pressed="true"] {
-        background: linear-gradient(#fff4d6, #f1dca0);
-        color: var(--red);
-      }
+  .step {
+    inline-size: 28px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #fff, var(--chrome) 35%, var(--chrome-lo) 85%);
+    box-shadow: 0 0 0 2px #3a3d40, 0 3px 4px 2px #0006;
+    color: var(--ink);
+    font-size: 11px;
+    cursor: pointer;
+    transition: translate 60ms, box-shadow 60ms;
+
+    &:active {
+      translate: 0 2px;
+      box-shadow: 0 0 0 2px #3a3d40, 0 1px 2px 2px #0006;
     }
   }
 
@@ -481,7 +500,11 @@
       <div class="danger"><span class="pill">DANGER</span><span class="hv">HIGH VOLTAGE</span></div>
     </div>
   </header>
-  <nav class="presets" id="presets" aria-label="Presets"></nav>
+  <div class="presets" role="group" aria-label="Presets">
+    <button class="step" id="preset-prev" aria-label="Previous preset">◀</button>
+    <output class="nixie" id="preset-name" aria-live="polite"></output>
+    <button class="step" id="preset-next" aria-label="Next preset">▶</button>
+  </div>
   <section class="controls">
     <div data-slot="bloom"></div>
     <div data-slot="pitch"></div>
@@ -527,28 +550,28 @@
   // ---------- presets ----------
 
   let presets = [];
-  const presetButtons = [];
 
-  function buildPresets() {
-    const buttons = presets.map((preset) => {
-      const button = document.createElement("button");
-      button.textContent = preset.name;
-      button.addEventListener("click", () => {
-        for (const [id, value] of Object.entries(preset.values)) gesture(id, () => setParam(id, value));
-      });
-      return button;
-    });
-    presetButtons.splice(0, Infinity, ...buttons);
-    document.getElementById("presets").replaceChildren(...buttons);
-    showPreset();
+  function presetIndex() {
+    return presets.findIndex((preset) =>
+      Object.entries(preset.values).every(([id, value]) => Math.abs((params.get(id)?.value ?? -1) - value) < 1e-3));
   }
 
   function showPreset() {
-    presets.forEach((preset, i) => {
-      const on = Object.entries(preset.values).every(([id, value]) => Math.abs((params.get(id)?.value ?? -1) - value) < 1e-3);
-      presetButtons[i]?.setAttribute("aria-pressed", String(on));
-    });
+    const name = document.getElementById("preset-name");
+    const i = presetIndex();
+    name.textContent = i < 0 ? "Custom" : presets[i].name;
+    name.dataset.custom = String(i < 0);
   }
+
+  function stepPreset(dir) {
+    if (!presets.length) return;
+    const i = presetIndex();
+    const next = i < 0 ? (dir > 0 ? 0 : presets.length - 1) : (i + dir + presets.length) % presets.length;
+    for (const [id, value] of Object.entries(presets[next].values)) gesture(id, () => setParam(id, value));
+  }
+
+  document.getElementById("preset-prev").addEventListener("click", () => stepPreset(-1));
+  document.getElementById("preset-next").addEventListener("click", () => stepPreset(1));
 
   // ---------- controls ----------
 
@@ -837,7 +860,7 @@
         msg.params.forEach((p) => params.set(p.id, { ...p, value: p.default, text: "" }));
         presets = msg.presets ?? [];
         build();
-        buildPresets();
+        showPreset();
         art();
         scheduleFlicker();
         return;
