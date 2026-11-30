@@ -187,6 +187,30 @@ fn feedback_peak_follows_the_feedback() {
 }
 
 #[test]
+fn spark_feed_follows_the_loops_and_chirps() {
+    let input = support::tone(110.0, 2.0, SR);
+    let run = |settings: Settings| {
+        let mut engine = Engine::new(SR);
+        engine.set(settings);
+        engine.reset();
+        let (mut chirps, mut weights) = (0, [0.0; 3]);
+        for block in input.chunks(512) {
+            let (mut l, mut r) = (block.to_vec(), block.to_vec());
+            engine.process(&mut l, &mut r);
+            chirps += engine.chirps();
+            weights = engine.voice_weights();
+        }
+        (chirps, weights)
+    };
+    let (chirps, weights) = run(SIMPLE);
+    assert_eq!(chirps, 0);
+    assert!(weights[0] > 0.99 && weights[1] < 0.01 && weights[2] < 0.01, "{weights:?}");
+    let (chirps, weights) = run(Settings { chirp: 1.0, squabble: 1.0, ..SIMPLE });
+    assert!(chirps > 0);
+    assert!(weights.iter().filter(|&&w| w > 0.2).count() >= 2, "{weights:?}");
+}
+
+#[test]
 fn block_size_does_not_change_the_sound() {
     let input = support::tone(110.0, 0.5, SR);
     assert_eq!(render_blocks(&input, Settings::default(), 64), render_blocks(&input, Settings::default(), 512));

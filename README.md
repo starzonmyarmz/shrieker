@@ -2,7 +2,7 @@
 
 Guitar feedback that blooms, chirps, squabbles and jumps harmonics.
 
-<img src="docs/shrieker.png" width="564" alt="Shrieker, a safety-yellow high-voltage pedal with a hazard-striped edge, a black oval badge with slanted Shrieker lettering over a red lightning stroke, a spark arcing between two brass electrodes above a small DANGER High Voltage plate, a row of cream preset keys, Bloom, Pitch, Squabble, Chirp, Mess, Drive, Tone, Choke and Level bakelite knobs, a foil serial sticker, and a chrome footswitch under a red jewel lamp">
+<img src="docs/shrieker.png" width="564" alt="Shrieker, a safety-yellow high-voltage pedal with a hazard-striped edge, a black oval badge with slanted Shrieker lettering over a red lightning stroke, a spark arcing between two brass electrodes above a small DANGER High Voltage plate, a glowing orange preset window between chrome arrow buttons, Bloom, Pitch, Squabble, Chirp, Mess, Choke, Level and Hang Time bakelite knobs, a chrome Hang toggle under a foil serial sticker, and a chrome footswitch under a red jewel lamp">
 
 A VST3 and CLAP plugin for macOS and Windows. It fakes the feedback you
 get standing in front of a cranked amp: hold a note and a scream swells

@@ -8,7 +8,7 @@ use engine::Engine;
 use nice_plug::prelude::*;
 use params::ShriekerParams;
 use serde_json::json;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
 static PAGE: editor::Page = editor::Page {
@@ -23,13 +23,23 @@ static PAGE: editor::Page = editor::Page {
     dev_url_var: "SHRIEKER_UI_URL",
 };
 
-pub struct Shrieker {
-    params: Arc<ShriekerParams>,
-    engine: Engine,
+/// What the spark shows, shared from the audio thread with the editor.
+#[derive(Default)]
+struct Meter {
     /// The loudest the feedback got since the editor last looked, as f32
     /// bits. Positive floats' bits sort like the floats, so `fetch_max`
     /// keeps the peak.
-    peak: Arc<AtomicU32>,
+    peak: AtomicU32,
+    /// Each loop's weight in tenths, the main harmonic first.
+    arcs: [AtomicU32; 3],
+    /// Chirps since the editor last looked.
+    chirps: AtomicU32,
+}
+
+pub struct Shrieker {
+    params: Arc<ShriekerParams>,
+    engine: Engine,
+    meter: Arc<Meter>,
 }
 
 impl Default for Shrieker {
@@ -37,7 +47,7 @@ impl Default for Shrieker {
         Self {
             params: Arc::new(ShriekerParams::default()),
             engine: Engine::new(48_000.0),
-            peak: Arc::new(AtomicU32::new(0)),
+            meter: Arc::new(Meter::default()),
         }
     }
 }
@@ -64,12 +74,22 @@ impl Plugin for Shrieker {
     }
 
     fn editor(&mut self, _executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
-        let peak = self.peak.clone();
-        let sent = AtomicU32::new(u32::MAX);
+        let meter = self.meter.clone();
+        let sent = AtomicU64::new(u64::MAX);
         let feed: editor::Feed = Arc::new(move || {
-            let level = (f32::from_bits(peak.swap(0, Ordering::Relaxed)) * 100.0).round() as u32;
-            (sent.swap(level, Ordering::Relaxed) != level)
-                .then(|| json!({ "type": "meter", "level": level as f32 / 100.0 }))
+            let level = (f32::from_bits(meter.peak.swap(0, Ordering::Relaxed)) * 100.0).round() as u32;
+            let arcs = meter.arcs.each_ref().map(|a| a.load(Ordering::Relaxed));
+            let chirps = meter.chirps.swap(0, Ordering::Relaxed);
+            let state = arcs.iter().fold(level as u64, |s, &a| s << 8 | a as u64);
+            let changed = sent.swap(state, Ordering::Relaxed) != state;
+            (changed || chirps > 0).then(|| {
+                json!({
+                    "type": "meter",
+                    "level": level as f32 / 100.0,
+                    "arcs": arcs.map(|a| a as f32 / 10.0),
+                    "chirps": chirps,
+                })
+            })
         });
         Some(editor::WebEditor::new(&PAGE, self.params.clone()).with_presets(presets::json()).with_feed(feed))
     }
@@ -102,7 +122,11 @@ impl Plugin for Shrieker {
         if let [left, right] = buffer.as_slice() {
             self.engine.process(left, right);
         }
-        self.peak.fetch_max((self.engine.feedback_peak() as f32).to_bits(), Ordering::Relaxed);
+        self.meter.peak.fetch_max((self.engine.feedback_peak() as f32).to_bits(), Ordering::Relaxed);
+        for (arc, weight) in self.meter.arcs.iter().zip(self.engine.voice_weights()) {
+            arc.store((weight * 10.0).round() as u32, Ordering::Relaxed);
+        }
+        self.meter.chirps.fetch_add(self.engine.chirps(), Ordering::Relaxed);
         ProcessStatus::Normal
     }
 }

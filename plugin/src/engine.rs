@@ -331,6 +331,7 @@ pub struct Engine {
     dc_x: f64,
     dc_y: f64,
     peak: f64,
+    chirps: u32,
     rng: Rng,
     c: Coefs,
 }
@@ -412,6 +413,7 @@ impl Engine {
             dc_x: 0.0,
             dc_y: 0.0,
             peak: 0.0,
+            chirps: 0,
             rng: Rng(Rng::SEED),
             c: Coefs::new(sr),
         };
@@ -427,6 +429,17 @@ impl Engine {
     /// added to the dry signal.
     pub fn feedback_peak(&self) -> f64 {
         self.peak
+    }
+
+    /// How much each of the fighting loops is heard right now, from 0 to 1,
+    /// the main harmonic first.
+    pub fn voice_weights(&self) -> [f64; VOICES] {
+        self.voices.map(|v| v.weight.min(1.0))
+    }
+
+    /// How many chirps swooped in during the last `process` call.
+    pub fn chirps(&self) -> u32 {
+        self.chirps
     }
 
     /// Jumps to the current settings instead of gliding to them, and
@@ -462,6 +475,7 @@ impl Engine {
         self.dc_x = 0.0;
         self.dc_y = 0.0;
         self.peak = 0.0;
+        self.chirps = 0;
         self.rng = Rng(Rng::SEED);
     }
 
@@ -504,6 +518,7 @@ impl Engine {
         let sputter_rate = ((s.mess - 0.5) * 2.0).max(0.0) * 12.0 / sr;
         let refractory = (0.08 * sr) as usize;
         self.peak = 0.0;
+        self.chirps = 0;
 
         for (l, r) in left.iter_mut().zip(right.iter_mut()) {
             self.drive += (drive(s.mess) - self.drive) * self.glide;
@@ -564,6 +579,7 @@ impl Engine {
                 self.chirp_semis = if self.rng.next() < 0.75 { size } else { -size };
                 self.chirp_decay = coef(sr, 0.02 + 0.08 * self.rng.next());
                 self.chirp_env = 1.0;
+                self.chirps += 1;
             }
             self.chirp_semis = flush(self.chirp_semis - self.chirp_semis * self.chirp_decay);
             self.chirp_env = flush(self.chirp_env - self.chirp_env * self.c.chirp_env);

@@ -172,7 +172,7 @@
     block-size: 60px;
     overflow: visible;
     pointer-events: none;
-    opacity: var(--charge);
+    opacity: min(1, var(--charge) * 2);
   }
 
   .electrodes.off .post { filter: saturate(0.5) brightness(0.8); }
@@ -721,9 +721,6 @@
 
   // ---------- arc art ----------
 
-  // The spark's strength is the feedback's real output level, from the
-  // plugin's meter feed. Knobs shape it: Mess makes it jagged and forked,
-  // Squabble adds arcs, Chirp sets how fast it flickers.
   const arcGroup = document.getElementById("arcs");
   const electrodes = document.getElementById("electrodes");
   const value = (id, fallback) => params.get(id)?.value ?? fallback;
@@ -766,28 +763,52 @@
     ];
   }
 
+  function forks(nodes, pts, count) {
+    for (let f = 0; f < count; f++) {
+      const [sx, sy] = pts[1 + Math.floor(Math.random() * (pts.length - 2))];
+      const angle = (Math.random() * 2 - 1) * 1.1 + (Math.random() < 0.5 ? 0 : Math.PI);
+      const reach = 14 + Math.random() * 22;
+      const end = [sx + Math.cos(angle) * reach, sy + Math.sin(angle) * reach * 0.8];
+      nodes.push(...spark(bolt(sx, sy, end[0], end[1], 2, 5), 0.55));
+    }
+  }
+
+  const LEFT = 40;
+  const RIGHT = 260;
+  const BRIDGE = 0.35;
+  let arcWeights = [1, 0, 0];
+  let strikeUntil = 0;
+  let drawnCharge = 0;
+
   function drawArcs() {
     const mess = value("mess", 0.2);
-    const squabble = value("squabble", 0.25);
+    const live = Math.max(charge, chargeTarget);
+    const strike = performance.now() < strikeUntil;
     const depth = 3 + Math.round(mess * 2);
-    const amp = 3 + mess * 16;
-    const count = 1 + (squabble > 0.3) + (squabble > 0.7);
+    const amp = (3 + mess * 16) * (0.6 + 0.8 * live) + (strike ? 8 : 0);
+    const thick = (0.55 + 0.7 * live) * (strike ? 1.35 : 1);
     const nodes = [];
-    for (let a = 0; a < count; a++) {
-      const lift = a === 0 ? 0 : (a === 1 ? -9 : 9);
-      const main = bolt(40, 26 + lift * 0.6, 260, 26 - lift * 0.6, depth, amp + a * 4);
-      const strength = a === 0 ? 1 : 0.7;
-      nodes.push(...spark(main, strength));
-      const forks = Math.round(mess * 3 * strength);
-      for (let f = 0; f < forks; f++) {
-        const [sx, sy] = main[1 + Math.floor(Math.random() * (main.length - 2))];
-        const angle = (Math.random() * 2 - 1) * 1.1 + (Math.random() < 0.5 ? 0 : Math.PI);
-        const reach = 14 + Math.random() * 22;
-        const end = [sx + Math.cos(angle) * reach, sy + Math.sin(angle) * reach * 0.8];
-        nodes.push(...spark(bolt(sx, sy, end[0], end[1], 2, 5), 0.55));
+    arcWeights.forEach((weight, a) => {
+      if (weight < 0.15) return;
+      const lift = [0, -9, 9][a];
+      const strength = (a === 0 ? 1 : 0.75) * (0.4 + 0.6 * weight) * thick;
+      const y1 = 26 + lift * 0.6;
+      const y2 = 26 - lift * 0.6;
+      const fork = Math.round(mess * 3 * strength + live * 2 + (strike ? 2 : 0));
+      if (live < BRIDGE && !strike) {
+        const reach = 20 + (live / BRIDGE) * 80;
+        const left = bolt(LEFT, y1, LEFT + reach, y1 + (Math.random() * 2 - 1) * 10, depth - 1, amp);
+        const right = bolt(RIGHT, y2, RIGHT - reach, y2 + (Math.random() * 2 - 1) * 10, depth - 1, amp);
+        nodes.push(...spark(left, strength * 0.8), ...spark(right, strength * 0.8));
+        forks(nodes, left, Math.floor(fork / 2));
+        return;
       }
-    }
+      const main = bolt(LEFT, y1, RIGHT, y2, depth, amp + a * 4);
+      nodes.push(...spark(main, strength));
+      forks(nodes, main, fork);
+    });
     arcGroup.replaceChildren(...nodes);
+    drawnCharge = live;
     electrodes.classList.toggle("off", value("stomp", 1) < 0.5);
   }
 
@@ -796,9 +817,13 @@
   let chargeFrame = 0;
   let chargeTime = 0;
 
-  function meter(level) {
+  function meter({ level, arcs, chirps }) {
     const target = Math.min(1, Math.sqrt(level) * 1.4);
-    if (charge < 0.02 && target >= 0.02) art();
+    if (arcs) arcWeights = arcs;
+    const motion = !reduceMotion.matches;
+    if (chirps > 0 && motion) strikeUntil = performance.now() + 140;
+    const jumped = Math.abs(target - drawnCharge) > 0.15;
+    if ((charge < 0.02 && target >= 0.02) || (motion && (jumped || chirps > 0))) art();
     chargeTarget = target;
     if (!chargeFrame) chargeFrame = requestAnimationFrame(glowStep);
   }
@@ -831,7 +856,7 @@
     flicker = setTimeout(() => {
       if (charge >= 0.02) drawArcs();
       scheduleFlicker();
-    }, 900 - 850 * chirp);
+    }, (900 - 850 * chirp) * (1.2 - 0.8 * charge));
   }
 
   reduceMotion.addEventListener("change", scheduleFlicker);
@@ -853,7 +878,7 @@
   window.onPluginMessage = (msg) => {
     switch (msg.type) {
       case "key": return forwardKey(msg);
-      case "meter": return meter(msg.level);
+      case "meter": return meter(msg);
       case "init":
         document.getElementById("version").textContent = `v${msg.version}`;
         params.clear();
@@ -899,7 +924,7 @@
           for (const p of specs.values()) values[p.id] ??= p.default;
           send({ type: "init", version, params: [...specs.values()].map(({ texts, ...rest }) => rest), presets: mock.presets });
           sendValues(specs, [...specs.keys()]);
-          send({ type: "meter", level: 0.4 });
+          send({ type: "meter", level: 0.4, arcs: [1, 0.4, 0], chirps: 0 });
           return;
         case "set":
           values[msg.id] = msg.value;
