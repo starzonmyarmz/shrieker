@@ -4,7 +4,7 @@ use crate::params::ShriekerParams;
 use serde_json::Value;
 use std::sync::Arc;
 
-/// What a preset doesn't set. Loading one leaves Stomp alone.
+/// What a preset doesn't set. Loading one leaves Blend and Stomp alone.
 const BASE: Settings = Settings {
     bloom: 0.6,
     harmonic: 2,
@@ -15,6 +15,7 @@ const BASE: Settings = Settings {
     hang: false,
     hang_time: 4.0,
     level: 0.6,
+    blend: 1.0,
     stomp: true,
 };
 
@@ -67,6 +68,6 @@ pub const PRESETS: &[(&str, Settings)] = &[
 pub fn json() -> Value {
     PRESETS
         .iter()
-        .map(|&(name, settings)| bridge::preset(name, Arc::new(ShriekerParams::new(settings)), &["stomp"]))
+        .map(|&(name, settings)| bridge::preset(name, Arc::new(ShriekerParams::new(settings)), &["blend", "stomp"]))
         .collect()
 }

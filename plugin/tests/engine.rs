@@ -15,6 +15,7 @@ const SIMPLE: Settings = Settings {
     hang: false,
     hang_time: 4.0,
     level: 0.6,
+    blend: 1.0,
     stomp: true,
 };
 
@@ -214,6 +215,23 @@ fn spark_feed_follows_the_loops_and_chirps() {
 fn block_size_does_not_change_the_sound() {
     let input = support::tone(110.0, 0.5, SR);
     assert_eq!(render_blocks(&input, Settings::default(), 64), render_blocks(&input, Settings::default(), 512));
+}
+
+#[test]
+fn no_blend_passes_input_through() {
+    let input = support::tone(110.0, 1.0, SR);
+    let out = render(&input, Settings { blend: 0.0, ..Settings::default() });
+    assert_eq!(out, input);
+}
+
+#[test]
+fn half_blend_sits_between_dry_and_wet() {
+    let input = support::tone(110.0, 1.0, SR);
+    let full = render(&input, Settings::default());
+    let half = render(&input, Settings { blend: 0.5, ..Settings::default() });
+    for ((h, f), d) in half.iter().zip(&full).zip(&input) {
+        assert!((h - (d + f) / 2.0).abs() < 1e-6);
+    }
 }
 
 #[test]
