@@ -157,6 +157,21 @@ fn hang_fades_out_over_hang_time() {
 }
 
 #[test]
+fn hang_time_still_ends_the_feedback_over_pickup_hiss() {
+    let mut input = note_then_gap(1.0, 4.0);
+    let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
+    for x in &mut input {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        *x += ((seed >> 11) as f64 / (1u64 << 53) as f64 * 6e-4 - 3e-4) as f32;
+    }
+    let out = render(&input, Settings { hang: true, hang_time: 1.0, ..Settings::default() });
+    let tail = rms(&wet(&input[(4.0 * SR) as usize..], &out[(4.0 * SR) as usize..]));
+    assert!(tail < 1e-4, "still ringing over the hiss: {tail}");
+}
+
+#[test]
 fn hang_blooms_into_the_gap_after_a_short_note() {
     let input = note_then_gap(0.15, 2.0);
     let out = render(&input, Settings { hang: true, bloom: 0.6, ..SIMPLE });
