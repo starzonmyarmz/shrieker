@@ -62,6 +62,17 @@ fn coef(sample_rate: f64, seconds: f64) -> f64 {
     1.0 - (-1.0 / (sample_rate * seconds)).exp()
 }
 
+/// One step of a one-pole glide toward `target`, landing on it once it is
+/// within 1e-12 so a glide toward 0 never decays into subnormals.
+fn glide(value: f64, target: f64, a: f64) -> f64 {
+    let next = value + (target - value) * a;
+    if (target - next).abs() < 1e-12 {
+        target
+    } else {
+        next
+    }
+}
+
 /// Zeroes values too small to hear, so anything decaying toward zero never
 /// reaches subnormals, which are slow on x86 and which hosts reject in
 /// output.
@@ -521,10 +532,10 @@ impl Engine {
         self.chirps = 0;
 
         for (l, r) in left.iter_mut().zip(right.iter_mut()) {
-            self.drive += (drive(s.mess) - self.drive) * self.glide;
-            self.tone += (self.tone_target() - self.tone) * self.glide;
-            self.level += (s.level - self.level) * self.glide;
-            self.wet += (wet_target - self.wet) * self.glide;
+            self.drive = glide(self.drive, drive(s.mess), self.glide);
+            self.tone = glide(self.tone, self.tone_target(), self.glide);
+            self.level = glide(self.level, s.level, self.glide);
+            self.wet = glide(self.wet, wet_target, self.glide);
             if !s.stomp && self.wet < 1e-6 {
                 self.wet = 0.0;
             }
