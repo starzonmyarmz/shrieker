@@ -570,16 +570,17 @@ impl Engine {
             }
             let gate = if self.swell > 0.9 { LOCKED_GATE } else { GATE };
             let open = self.env_slow > gate && self.env_fast > 0.1 * self.env_slow;
+            let playing = self.env_slow > GATE && self.env_fast > 0.1 * self.env_slow;
 
             if !s.hang {
                 self.hang_left = 0.0;
-            } else if open {
+            } else if playing {
                 self.hang_left = 1.0;
             } else {
                 self.hang_left = (self.hang_left - hang_step).max(0.0);
             }
-            let hanging = !open && self.hang_left > 0.0;
-            let live = open || hanging;
+            let hanging = s.hang && !playing && self.hang_left > 0.0;
+            let live = if s.hang { playing || hanging } else { open };
 
             if picked {
                 self.swell *= 1.0 - s.choke;
