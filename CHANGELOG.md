@@ -4,6 +4,10 @@ What changed for people using Shrieker, newest first. Code-only work stays in th
 
 ## [Unreleased]
 
+### Added
+
+- A Blend knob beside Chirp, to mix the feedback in with your dry guitar instead of all or nothing. It sits outside the presets, so stepping through them keeps your blend.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

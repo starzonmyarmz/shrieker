@@ -54,6 +54,8 @@ pub struct ShriekerParams {
     pub hang_time: FloatParam,
     #[id = "level"]
     pub level: FloatParam,
+    #[id = "blend"]
+    pub blend: FloatParam,
     #[id = "stomp"]
     pub stomp: BoolParam,
 }
@@ -96,6 +98,7 @@ impl ShriekerParams {
             .with_unit(" s")
             .with_value_to_string(formatters::v2s_f32_rounded(1)),
             level: percent("Level", s.level),
+            blend: percent("Blend", s.blend),
             stomp: BoolParam::new("Stomp", s.stomp),
         }
     }
@@ -111,6 +114,7 @@ impl ShriekerParams {
             hang: self.hang.value(),
             hang_time: self.hang_time.value() as f64,
             level: self.level.value() as f64,
+            blend: self.blend.value() as f64,
             stomp: self.stomp.value(),
         }
     }

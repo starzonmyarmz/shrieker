@@ -29,6 +29,7 @@
     --stripe: 14px;
     --gap: 14px;
     --knob: 52px;
+    --trim: 40px;
     --cell: 84px;
     --label: 15px;
     --margin: 20px;
@@ -444,9 +445,18 @@
     }
   }
 
-  .serial {
+  .trim {
     grid-column: 5;
     grid-row: 1;
+    padding-block-start: calc(var(--knob) - var(--trim));
+
+    & .dial { --knob: var(--trim); }
+  }
+
+  .serial {
+    grid-column: 6;
+    grid-row: 1;
+    align-self: start;
     display: grid;
     justify-items: center;
     padding: 4px 8px;
@@ -515,6 +525,7 @@
     <div data-slot="level"></div>
     <div data-slot="hang_time"></div>
     <div data-slot="hang"></div>
+    <div class="trim" data-slot="blend"></div>
     <div class="serial"><small>SER. NO.</small><span id="version"></span></div>
     <div class="stomp"><span class="lamp" id="lamp"></span><div data-slot="stomp"></div></div>
   </section>
