@@ -54,9 +54,10 @@ exact version to override, and `--dry-run` to only look. It refuses to
 release `feat`, `fix` or `perf` commits while `[Unreleased]` in
 [CHANGELOG.md](CHANGELOG.md) is empty.
 
-- `check.yml` runs on pushes to main and on PRs: `cargo fmt --check`
-  and clippy, the tests and clap-validator on macOS, and clap-validator
-  on the Windows build.
+- `check.yml` runs `cargo fmt --check`, clippy and the tests on PRs and
+  pushes to main, and skips changes that only touch docs or packaging.
+  Pushes to main also build the macOS and Windows bundles and run
+  clap-validator on each.
 - `changelog.yml` runs on PRs and fails when a `feat`, `fix` or `perf`
   commit doesn't touch `CHANGELOG.md`. Add the `no-changelog` label or
   put `[skip changelog]` in the subject to opt out.

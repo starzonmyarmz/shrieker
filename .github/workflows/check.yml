@@ -33,6 +33,7 @@ jobs:
       - run: cargo test --workspace
 
   macos:
+    if: github.event_name == 'push'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -43,6 +44,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   windows:
+    if: github.event_name == 'push'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7

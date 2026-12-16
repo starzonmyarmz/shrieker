@@ -26,7 +26,7 @@ pub struct Settings {
     pub hang_time: f64,
     /// 0 to 1: how loud the feedback is next to the dry guitar.
     pub level: f64,
-    /// 0 to 1: how much of the effect is heard over the dry signal.
+    /// 0 to 1: how much of the feedback is heard over the dry guitar.
     pub blend: f64,
     /// The footswitch. Off fades the feedback out and passes the input.
     pub stomp: bool,
@@ -63,6 +63,17 @@ const DETUNE: [f64; VOICES] = [0.0, 0.13, -0.11];
 /// `seconds`: `x += (target - x) * coef`.
 fn coef(sample_rate: f64, seconds: f64) -> f64 {
     1.0 - (-1.0 / (sample_rate * seconds)).exp()
+}
+
+/// One step of a one-pole glide toward `target`, landing on it once it is
+/// within 1e-12 so a glide toward 0 never decays into subnormals.
+fn glide(value: f64, target: f64, a: f64) -> f64 {
+    let next = value + (target - value) * a;
+    if (target - next).abs() < 1e-12 {
+        target
+    } else {
+        next
+    }
 }
 
 /// Zeroes values too small to hear, so anything decaying toward zero never
@@ -308,10 +319,10 @@ pub struct Engine {
     drive: f64,
     tone: f64,
     level: f64,
-    blend: f64,
     /// How far the effect is engaged, gliding between 0 and 1 with the
     /// footswitch.
     wet: f64,
+    blend: f64,
     tracker: PitchTracker,
     recent: [f64; 3],
     pitch: f64,
@@ -394,8 +405,8 @@ impl Engine {
             drive: 0.0,
             tone: 0.0,
             level: settings.level,
-            blend: settings.blend,
             wet: 1.0,
+            blend: 1.0,
             tracker: PitchTracker::new(sr),
             recent: [110.0; 3],
             pitch: 110.0,
@@ -452,8 +463,8 @@ impl Engine {
     pub fn reset(&mut self) {
         let s = self.settings;
         self.level = s.level;
-        self.blend = s.blend;
         self.wet = if s.stomp { 1.0 } else { 0.0 };
+        self.blend = s.blend;
         self.tracker.reset();
         self.recent = [110.0; 3];
         self.pitch = 110.0;
@@ -527,14 +538,11 @@ impl Engine {
         self.chirps = 0;
 
         for (l, r) in left.iter_mut().zip(right.iter_mut()) {
-            self.drive += (drive(s.mess) - self.drive) * self.glide;
-            self.tone += (self.tone_target() - self.tone) * self.glide;
-            self.level += (s.level - self.level) * self.glide;
-            self.blend += (s.blend - self.blend) * self.glide;
-            if (s.blend - self.blend).abs() < 1e-9 {
-                self.blend = s.blend;
-            }
-            self.wet += (wet_target - self.wet) * self.glide;
+            self.drive = glide(self.drive, drive(s.mess), self.glide);
+            self.tone = glide(self.tone, self.tone_target(), self.glide);
+            self.level = glide(self.level, s.level, self.glide);
+            self.wet = glide(self.wet, wet_target, self.glide);
+            self.blend = glide(self.blend, s.blend, self.glide);
             if !s.stomp && self.wet < 1e-6 {
                 self.wet = 0.0;
             }
@@ -562,16 +570,17 @@ impl Engine {
             }
             let gate = if self.swell > 0.9 { LOCKED_GATE } else { GATE };
             let open = self.env_slow > gate && self.env_fast > 0.1 * self.env_slow;
+            let playing = self.env_slow > GATE && self.env_fast > 0.1 * self.env_slow;
 
             if !s.hang {
                 self.hang_left = 0.0;
-            } else if open {
+            } else if playing {
                 self.hang_left = 1.0;
             } else {
                 self.hang_left = (self.hang_left - hang_step).max(0.0);
             }
-            let hanging = !open && self.hang_left > 0.0;
-            let live = open || hanging;
+            let hanging = s.hang && !playing && self.hang_left > 0.0;
+            let live = if s.hang { playing || hanging } else { open };
 
             if picked {
                 self.swell *= 1.0 - s.choke;

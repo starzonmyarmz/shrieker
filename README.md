@@ -2,7 +2,7 @@
 
 Guitar feedback that blooms, chirps, squabbles and jumps harmonics.
 
-<img src="docs/shrieker.png" width="564" alt="Shrieker, a safety-yellow high-voltage pedal with a hazard-striped edge, a black oval badge with slanted Shrieker lettering over a red lightning stroke, a spark arcing between two brass electrodes above a small DANGER High Voltage plate, a glowing orange preset window between chrome arrow buttons with a small Blend knob beside them, Bloom, Pitch, Squabble, Chirp, Mess, Choke, Level and Hang Time bakelite knobs, a chrome Hang toggle under a foil serial sticker, and a chrome footswitch under a red jewel lamp">
+<img src="docs/shrieker.png" width="564" alt="Shrieker, a safety-yellow high-voltage pedal with a hazard-striped edge, a black oval badge with slanted Shrieker lettering over a red lightning stroke, a spark arcing between two brass electrodes above a small DANGER High Voltage plate, a glowing orange preset window between chrome arrow buttons, Bloom, Pitch, Squabble, Chirp, Mess, Choke, Level and Hang Time bakelite knobs, a smaller Blend knob beside Chirp, a chrome Hang toggle, a foil serial sticker above the lamp, and a chrome footswitch under a red jewel lamp">
 
 A VST3 and CLAP plugin for macOS and Windows. It fakes the feedback you
 get standing in front of a cranked amp: hold a note and a scream swells
@@ -77,7 +77,26 @@ The preset keys set every knob but Stomp:
 
 ## Installing
 
-Download the zip from
+On macOS, with [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask starzonmyarmz/tap/shrieker
+```
+
+The cask installs the VST3 and CLAP plugins and clears the quarantine
+flag, so macOS lets your DAW load them. If you installed Shrieker from
+the zip before, delete `Shrieker.vst3` and `Shrieker.clap` from
+`~/Library/Audio/Plug-Ins` first: Homebrew won't install over them.
+
+To install all of my plugins at once, trust the tap first, so Homebrew
+can load each plugin's cask:
+
+```sh
+brew trust --tap starzonmyarmz/tap
+brew install --cask starzonmyarmz/tap/audio-plugins
+```
+
+On Windows, or without Homebrew, download the zip from
 [Releases](https://github.com/starzonmyarmz/shrieker/releases/latest)
 and follow `INSTALL.txt` inside it. The plugin isn't signed or
 notarized, so macOS may need `xattr -dr com.apple.quarantine` on it

@@ -157,6 +157,21 @@ fn hang_fades_out_over_hang_time() {
 }
 
 #[test]
+fn hang_time_still_ends_the_feedback_over_pickup_hiss() {
+    let mut input = note_then_gap(1.0, 4.0);
+    let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
+    for x in &mut input {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        *x += ((seed >> 11) as f64 / (1u64 << 53) as f64 * 6e-4 - 3e-4) as f32;
+    }
+    let out = render(&input, Settings { hang: true, hang_time: 1.0, ..Settings::default() });
+    let tail = rms(&wet(&input[(4.0 * SR) as usize..], &out[(4.0 * SR) as usize..]));
+    assert!(tail < 1e-4, "still ringing over the hiss: {tail}");
+}
+
+#[test]
 fn hang_blooms_into_the_gap_after_a_short_note() {
     let input = note_then_gap(0.15, 2.0);
     let out = render(&input, Settings { hang: true, bloom: 0.6, ..SIMPLE });
@@ -218,6 +233,23 @@ fn block_size_does_not_change_the_sound() {
 }
 
 #[test]
+fn no_blend_passes_input_through() {
+    let input = support::tone(110.0, 1.0, SR);
+    let out = render(&input, Settings { blend: 0.0, ..Settings::default() });
+    assert_eq!(out, input);
+}
+
+#[test]
+fn half_blend_sits_between_dry_and_wet() {
+    let input = support::tone(110.0, 1.0, SR);
+    let full = render(&input, Settings::default());
+    let half = render(&input, Settings { blend: 0.5, ..Settings::default() });
+    for ((h, f), d) in half.iter().zip(&full).zip(&input) {
+        assert!((h - (d + f) / 2.0).abs() < 1e-6);
+    }
+}
+
+#[test]
 fn stomp_off_fades_to_the_dry_signal() {
     let input = support::tone(110.0, 1.0, SR);
     let mut engine = Engine::new(SR);
@@ -234,21 +266,4 @@ fn stomp_off_fades_to_the_dry_signal() {
     }
     let tail = input.len() / 2;
     assert_eq!(left[tail..], input[tail..]);
-}
-
-#[test]
-fn no_blend_passes_input_through() {
-    let input = support::tone(110.0, 1.0, SR);
-    assert_eq!(render(&input, Settings { blend: 0.0, ..Settings::default() }), input);
-}
-
-#[test]
-fn half_blend_adds_half_the_feedback() {
-    let input = support::tone(110.0, 1.0, SR);
-    let full = wet(&input, &render(&input, Settings::default()));
-    let half = wet(&input, &render(&input, Settings { blend: 0.5, ..Settings::default() }));
-    assert!(rms(&full) > 0.01);
-    for (h, f) in half.iter().zip(&full) {
-        assert!((h - f / 2.0).abs() < 1e-5, "{h} vs {f}");
-    }
 }

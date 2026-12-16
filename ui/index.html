@@ -29,7 +29,7 @@
     --stripe: 14px;
     --gap: 14px;
     --knob: 52px;
-    --knob-sm: 34px;
+    --trim: 40px;
     --cell: 84px;
     --label: 15px;
     --margin: 20px;
@@ -210,7 +210,6 @@
   }
 
   .presets {
-    grid-area: 2 / 1;
     justify-self: center;
     display: flex;
     align-items: center;
@@ -258,19 +257,6 @@
     &:active {
       translate: 0 2px;
       box-shadow: 0 0 0 2px #3a3d40, 0 1px 2px 2px #0006;
-    }
-  }
-
-  .blend {
-    --knob: var(--knob-sm);
-    grid-area: 2 / 1;
-    justify-self: end;
-    align-self: center;
-
-    & .control {
-      grid-auto-flow: column;
-      align-items: center;
-      gap: var(--gap);
     }
   }
 
@@ -459,9 +445,18 @@
     }
   }
 
-  .serial {
+  .trim {
     grid-column: 5;
     grid-row: 1;
+    padding-block-start: calc(var(--knob) - var(--trim));
+
+    & .dial { --knob: var(--trim); }
+  }
+
+  .serial {
+    grid-column: 6;
+    grid-row: 1;
+    align-self: start;
     display: grid;
     justify-items: center;
     padding: 4px 8px;
@@ -520,7 +515,6 @@
     <output class="nixie" id="preset-name" aria-live="polite"></output>
     <button class="step" id="preset-next" aria-label="Next preset">▶</button>
   </div>
-  <div class="blend" data-slot="blend"></div>
   <section class="controls">
     <div data-slot="bloom"></div>
     <div data-slot="pitch"></div>
@@ -531,6 +525,7 @@
     <div data-slot="level"></div>
     <div data-slot="hang_time"></div>
     <div data-slot="hang"></div>
+    <div class="trim" data-slot="blend"></div>
     <div class="serial"><small>SER. NO.</small><span id="version"></span></div>
     <div class="stomp"><span class="lamp" id="lamp"></span><div data-slot="stomp"></div></div>
   </section>
