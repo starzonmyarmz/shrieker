@@ -23,9 +23,10 @@ fn presets_fit_the_controls() {
 }
 
 #[test]
-fn presets_leave_stomp_alone() {
+fn presets_leave_blend_and_stomp_alone() {
     for preset in json().as_array().unwrap() {
         let values = preset["values"].as_object().unwrap();
+        assert!(!values.contains_key("blend"));
         assert!(!values.contains_key("stomp"));
         assert_eq!(values.len(), 9);
     }

@@ -4,6 +4,10 @@ What changed for people using Shrieker, newest first. Code-only work stays in th
 
 ## [Unreleased]
 
+### Added
+
+- A Blend knob beside the preset window, to dial the feedback back under your guitar without changing Level. Presets leave it where you set it.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

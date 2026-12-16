@@ -15,6 +15,7 @@ const SIMPLE: Settings = Settings {
     hang: false,
     hang_time: 4.0,
     level: 0.6,
+    blend: 1.0,
     stomp: true,
 };
 
@@ -233,4 +234,21 @@ fn stomp_off_fades_to_the_dry_signal() {
     }
     let tail = input.len() / 2;
     assert_eq!(left[tail..], input[tail..]);
+}
+
+#[test]
+fn no_blend_passes_input_through() {
+    let input = support::tone(110.0, 1.0, SR);
+    assert_eq!(render(&input, Settings { blend: 0.0, ..Settings::default() }), input);
+}
+
+#[test]
+fn half_blend_adds_half_the_feedback() {
+    let input = support::tone(110.0, 1.0, SR);
+    let full = wet(&input, &render(&input, Settings::default()));
+    let half = wet(&input, &render(&input, Settings { blend: 0.5, ..Settings::default() }));
+    assert!(rms(&full) > 0.01);
+    for (h, f) in half.iter().zip(&full) {
+        assert!((h - f / 2.0).abs() < 1e-5, "{h} vs {f}");
+    }
 }
